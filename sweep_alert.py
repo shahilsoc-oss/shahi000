@@ -42,7 +42,7 @@ CANDLES_PER_HOUR = 60 // BASE_MINUTES
 ALIGN_TZ = "America/New_York"
 ALIGN_ANCHOR_HOUR = 17
 
-MAX_CANDLES_TRACKED = 4  # how many recent 4H candles to keep watching
+MAX_CANDLES_TRACKED = 20  # how many recent 4H candles to keep watching
 MIN_CANDLES_FOR_TRUSTED_BUCKET = BUCKET_HOURS * CANDLES_PER_HOUR // 2  # needs >= half the candles
 MAX_ALERT_AGE_MINUTES = 30  # sweeps older than this are marked silently, not alerted
 
