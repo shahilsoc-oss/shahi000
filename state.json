@@ -46,7 +46,7 @@
         "time": "2026-12-04 06:00:00",
         "high": 3653.05707,
         "low": 3631.08206,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": false
       }
     ]
