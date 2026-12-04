@@ -1,17 +1,18 @@
 """
-Rolling multi-hour sweep alert bot.
+Rolling 4H sweep alert bot.
 
 Strategy:
-  1. Keep a rolling window of the last MAX_HOURS_TRACKED completed 1H candles
-     per pair (default 4). Each 1H high/low is computed ourselves from 5min
-     candles (wall-clock aligned to :00-:55), not from a provider's separate
-     1h endpoint (which can be misaligned).
-  2. Watch 5min candles. The moment a 5min candle's wick OR body touches or
-     crosses the high or low of ANY untouched candle in that rolling window,
-     fire a Telegram alert naming exactly which hour was swept.
-  3. Each direction (high / low) of each tracked hour only alerts ONCE. Once
-     an hour ages out of the window (a newer hour pushes it out), it's
-     dropped entirely, swept or not.
+  1. Keep a rolling window of the last MAX_CANDLES_TRACKED completed 4H candles
+     per pair (default 4 = the last 16 hours). Each 4H high/low is built by us
+     from the 15min candles, aligned like a standard forex chart (candles open at
+     5 PM New York time and every 4 hours after; DST-aware).
+  2. Watch 15min candles. When a 15min candle's wick or body touches or crosses
+     the high or low of an UNTOUCHED 4H candle in that window, send a Telegram
+     alert naming which 4H candle(s) were swept.
+  3. Each direction (high / low) of each 4H candle alerts only once. A level
+     that price already traded through before we started tracking it, or
+     longer ago than MAX_ALERT_AGE_MINUTES (e.g. during quiet hours), is
+     marked as swept silently instead of alerting late.
 
 State is persisted to state.json between runs (this script is meant to be
 invoked every 5 minutes by a scheduler, e.g. GitHub Actions).
@@ -21,24 +22,35 @@ import os
 import json
 import sys
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 import requests
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
+# ---------------------------------------------------------------- settings --
+BUCKET_HOURS = 4  # candle size we mark levels on
 
-def to_ist(utc_time_str):
-    """Convert a 'YYYY-MM-DD HH:MM:SS' UTC string to a display string in IST."""
-    dt = datetime.strptime(utc_time_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    return dt.astimezone(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+# Candle size used to detect sweeps. Must divide 60 and be offered by both data
+# sources: 1, 5, 15 or 30.
+BASE_MINUTES = 15
+CANDLES_PER_HOUR = 60 // BASE_MINUTES
 
+# 4H candle alignment. Standard forex charts (OANDA, TradingView forex, most
+# MT4/MT5 brokers) open 4H candles at 17:00 New York time, then every 4 hours:
+# 17, 21, 1, 5, 9, 13 New York time. DST is handled automatically.
+# For plain UTC-aligned candles (00, 04, 08 UTC...) use "UTC" and 0.
+ALIGN_TZ = "America/New_York"
+ALIGN_ANCHOR_HOUR = 17
 
-def hour_range_ist(utc_time_str):
-    """e.g. '14:00-15:00 IST' for the hour starting at utc_time_str."""
-    dt = datetime.strptime(utc_time_str, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-    start = dt.astimezone(IST)
-    end = start + timedelta(hours=1)
-    return f"{start.strftime('%H:%M')}-{end.strftime('%H:%M')} IST ({start.strftime('%Y-%m-%d')})"
+MAX_CANDLES_TRACKED = 4  # how many recent 4H candles to keep watching
+MIN_CANDLES_FOR_TRUSTED_BUCKET = BUCKET_HOURS * CANDLES_PER_HOUR // 2  # needs >= half the candles
+MAX_ALERT_AGE_MINUTES = 30  # sweeps older than this are marked silently, not alerted
 
+# Enough history to always contain MAX_CANDLES_TRACKED complete 4H candles
+# (plus the forming one and a possibly-truncated oldest one), and to cover the
+# 8-hour quiet-hours gap.
+CANDLE_OUTPUTSIZE = (MAX_CANDLES_TRACKED + 2) * BUCKET_HOURS * CANDLES_PER_HOUR
+# ----------------------------------------------------------------------------
 
 TWELVEDATA_API_KEY = os.environ["TWELVEDATA_API_KEY"]
 TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
@@ -55,21 +67,50 @@ DATA_SOURCE = {
     "NAS100": "oanda",
 }
 
-# Symbol format per source: Twelve Data format for twelvedata pairs,
+# Symbol per source: Twelve Data format for twelvedata pairs,
 # OANDA instrument name for oanda pairs.
 PAIRS = {
     "XAUUSD": "XAU/USD",
     "NAS100": "NAS100_USD",
 }
 
-MAX_HOURS_TRACKED = 4  # how many recent 1H candles to keep watching (set to 3 if you prefer)
-MIN_CANDLES_FOR_TRUSTED_HOUR = 10  # allow for minor provider data gaps
-# Buffer big enough to always contain MAX_HOURS_TRACKED full hours regardless
-# of where in the current hour the script happens to run.
-FIVE_MIN_OUTPUTSIZE = (MAX_HOURS_TRACKED + 2) * 12
-
 STATE_FILE = os.path.join(os.path.dirname(__file__), "state.json")
 TD_BASE = "https://api.twelvedata.com/time_series"
+_ALIGN_ZONE = ZoneInfo(ALIGN_TZ)
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+def parse_time(s):
+    return datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+
+
+def fmt_time(dt):
+    return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def to_ist(utc_time_str):
+    return parse_time(utc_time_str).astimezone(IST).strftime("%Y-%m-%d %H:%M:%S IST")
+
+
+def range_ist(bucket_start_str):
+    """e.g. '07:30-11:30 IST (2026-12-04)' for the 4H candle starting at that UTC time."""
+    start = parse_time(bucket_start_str).astimezone(IST)
+    end = start + timedelta(hours=BUCKET_HOURS)
+    return f"{start.strftime('%H:%M')}-{end.strftime('%H:%M')} IST ({start.strftime('%Y-%m-%d')})"
+
+
+def bucket_start(dt):
+    """UTC start time of the 4H candle that contains dt."""
+    local = dt.astimezone(_ALIGN_ZONE)
+    shifted = local - timedelta(hours=ALIGN_ANCHOR_HOUR)
+    floored_hour = (shifted.hour // BUCKET_HOURS) * BUCKET_HOURS
+    start_local = shifted.replace(hour=floored_hour, minute=0, second=0, microsecond=0) + timedelta(
+        hours=ALIGN_ANCHOR_HOUR
+    )
+    return start_local.astimezone(timezone.utc)
 
 
 def td_get(symbols, interval, outputsize):
@@ -97,23 +138,21 @@ def td_get(symbols, interval, outputsize):
             print(f"WARNING: no data for {sym}: {entry.get('message', entry)}", file=sys.stderr)
             out[sym] = []
             continue
-        candles = []
-        for v in values:
-            candles.append(
-                {
-                    "time": v["datetime"],
-                    "open": float(v["open"]),
-                    "high": float(v["high"]),
-                    "low": float(v["low"]),
-                    "close": float(v["close"]),
-                }
-            )
-        out[sym] = candles
+        out[sym] = [
+            {
+                "time": v["datetime"],
+                "open": float(v["open"]),
+                "high": float(v["high"]),
+                "low": float(v["low"]),
+                "close": float(v["close"]),
+            }
+            for v in values
+        ]
     return out
 
 
-def oanda_get_5min_candles(instrument, count):
-    """Fetch closed 5min candles from OANDA's v20 API, normalized to the
+def oanda_get_candles(instrument, count):
+    """Fetch closed candles (BASE_MINUTES size) from OANDA's v20 API, normalized to the
     same {time, open, high, low, close} shape used for Twelve Data."""
     if not OANDA_API_TOKEN:
         print("WARNING: OANDA_API_TOKEN not set, skipping OANDA-sourced pair", file=sys.stderr)
@@ -121,7 +160,7 @@ def oanda_get_5min_candles(instrument, count):
     resp = requests.get(
         f"{OANDA_BASE}/instruments/{instrument}/candles",
         headers={"Authorization": f"Bearer {OANDA_API_TOKEN}"},
-        params={"granularity": "M5", "count": count, "price": "M"},
+        params={"granularity": f"M{BASE_MINUTES}", "count": count, "price": "M"},
         timeout=20,
     )
     data = resp.json()
@@ -134,7 +173,7 @@ def oanda_get_5min_candles(instrument, count):
     for c in raw_candles:
         if not c.get("complete"):
             continue  # OANDA tells us directly whether the candle has closed
-        t = c["time"].split(".")[0]  # e.g. "2026-07-31T14:00:00.000000000Z" -> "2026-07-31T14:00:00"
+        t = c["time"].split(".")[0]
         dt = datetime.strptime(t, "%Y-%m-%dT%H:%M:%S")
         out.append(
             {
@@ -171,115 +210,113 @@ def save_state(state):
         json.dump(state, f, indent=2)
 
 
-def default_pair_state():
-    return {
-        "hours": [],  # list of {time, high, low, high_alerted, low_alerted}, oldest first
-        "last_5m_time": None,
-    }
-
-
 def closed_candles(candles, interval_minutes):
-    now = datetime.now(timezone.utc)
-    out = []
-    for c in candles:
-        open_time = datetime.strptime(c["time"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-        if open_time + timedelta(minutes=interval_minutes) <= now:
-            out.append(c)
-    return out
+    """Only candles that have actually finished, judged by elapsed time."""
+    now = utcnow()
+    return [
+        c for c in candles
+        if parse_time(c["time"]) + timedelta(minutes=interval_minutes) <= now
+    ]
 
 
-def hour_bucket(dt):
-    return dt.replace(minute=0, second=0, microsecond=0)
-
-
-def process_pair(display_name, td_symbol, state):
-    ps = state.setdefault(display_name, default_pair_state())
-    ps.setdefault("hours", [])
-    ps.setdefault("last_5m_time", None)
+def process_pair(display_name, symbol, state):
+    ps = state.setdefault(display_name, {})
+    ps.pop("hours", None)  # drop leftovers from the old 1H state format
+    ps.pop("last_5m_time", None)
+    ps.setdefault("levels", [])  # [{time, high, low, high_swept, low_swept}], oldest first
 
     if DATA_SOURCE.get(display_name) == "oanda":
-        closed_5m = oanda_get_5min_candles(td_symbol, FIVE_MIN_OUTPUTSIZE)
+        closed = oanda_get_candles(symbol, CANDLE_OUTPUTSIZE)
     else:
-        m5_raw = td_get([td_symbol], "5min", FIVE_MIN_OUTPUTSIZE)[td_symbol]
-        closed_5m = closed_candles(m5_raw, 5)
-    if not closed_5m:
+        closed = closed_candles(td_get([symbol], f"{BASE_MINUTES}min", CANDLE_OUTPUTSIZE)[symbol], BASE_MINUTES)
+    if not closed:
         return
 
-    now = datetime.now(timezone.utc)
+    closed.sort(key=lambda c: c["time"])
+    now = utcnow()
 
+    # Tag every candle with the 4H candle it belongs to
+    tagged = [(c, bucket_start(parse_time(c["time"]))) for c in closed]
     buckets = {}
-    for c in closed_5m:
-        open_time = datetime.strptime(c["time"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-        b = hour_bucket(open_time)
-        buckets.setdefault(b, []).append(c)
+    for c, bs in tagged:
+        buckets.setdefault(bs, []).append(c)
 
-    complete_buckets = sorted(
-        b for b in buckets
-        if now >= b + timedelta(hours=1) and len(buckets[b]) >= MIN_CANDLES_FOR_TRUSTED_HOUR
-    )
-
-    known_times = {h["time"] for h in ps["hours"]}
-    for b in complete_buckets:
-        bucket_key = b.strftime("%Y-%m-%d %H:%M:%S")
-        if bucket_key in known_times:
-            continue
-        candles_in_hour = buckets[b]
-        ps["hours"].append(
+    # --- Add newly completed 4H candles to the tracked window ---
+    now_bucket = bucket_start(now)
+    oldest_bucket = min(buckets)  # may be cut off by the fetch window, so never trust it
+    trusted = [
+        bs for bs in sorted(buckets)
+        if bs < now_bucket and bs != oldest_bucket  # not still forming, not possibly truncated
+        and len(buckets[bs]) >= MIN_CANDLES_FOR_TRUSTED_BUCKET
+    ]
+    newest_known = max((lvl["time"] for lvl in ps["levels"]), default=None)
+    for bs in trusted[-MAX_CANDLES_TRACKED:]:
+        key = fmt_time(bs)
+        if newest_known is not None and key <= newest_known:
+            continue  # already tracking it (or it already aged out of the window)
+        cs = buckets[bs]
+        ps["levels"].append(
             {
-                "time": bucket_key,
-                "high": max(c["high"] for c in candles_in_hour),
-                "low": min(c["low"] for c in candles_in_hour),
-                "high_alerted": False,
-                "low_alerted": False,
+                "time": key,
+                "high": max(c["high"] for c in cs),
+                "low": min(c["low"] for c in cs),
+                "high_swept": False,
+                "low_swept": False,
             }
         )
-        print(f"{display_name}: tracking new 1H candle {hour_range_ist(bucket_key)} "
-              f"high={ps['hours'][-1]['high']} low={ps['hours'][-1]['low']} (from {len(candles_in_hour)} 5min candles)")
+        print(f"{display_name}: tracking new 4H candle {range_ist(key)} "
+              f"high={ps['levels'][-1]['high']} low={ps['levels'][-1]['low']} (from {len(cs)} {BASE_MINUTES}min candles)")
 
-    ps["hours"].sort(key=lambda h: h["time"])
-    if len(ps["hours"]) > MAX_HOURS_TRACKED:
-        dropped = ps["hours"][:-MAX_HOURS_TRACKED]
-        for d in dropped:
-            print(f"{display_name}: {hour_range_ist(d['time'])} aged out of the tracking window")
-        ps["hours"] = ps["hours"][-MAX_HOURS_TRACKED:]
+    ps["levels"].sort(key=lambda l: l["time"])
+    if len(ps["levels"]) > MAX_CANDLES_TRACKED:
+        for old in ps["levels"][:-MAX_CANDLES_TRACKED]:
+            print(f"{display_name}: {range_ist(old['time'])} aged out of the tracking window")
+        ps["levels"] = ps["levels"][-MAX_CANDLES_TRACKED:]
 
-    if not ps["hours"]:
-        return
+    # --- Look for the first candle after each 4H candle that took out an untouched level ---
+    pending = {}  # (direction, sweeping candle time) -> {"candle": c, "levels": [...]}
 
-    for candle in closed_5m:
-        if ps["last_5m_time"] and candle["time"] <= ps["last_5m_time"]:
-            continue
-        ps["last_5m_time"] = candle["time"]
+    def register(direction, candle, lvl):
+        age = now - (parse_time(candle["time"]) + timedelta(minutes=BASE_MINUTES))
+        if age <= timedelta(minutes=MAX_ALERT_AGE_MINUTES):
+            group = pending.setdefault((direction, candle["time"]), {"candle": candle, "levels": []})
+            group["levels"].append(lvl)
+        else:
+            print(f"{display_name}: {direction} of {range_ist(lvl['time'])} was already swept at "
+                  f"{candle['time']} UTC (too old to alert) -- marked as swept")
 
-        for hour_entry in ps["hours"]:
-            if not hour_entry["high_alerted"] and candle["high"] >= hour_entry["high"]:
-                msg = (
-                    f"<b>{display_name} - 1H HIGH swept</b>\n"
-                    f"Swept candle: {hour_range_ist(hour_entry['time'])}\n"
-                    f"Level: {hour_entry['high']}\n"
-                    f"5min candle: O {candle['open']} H {candle['high']} L {candle['low']} C {candle['close']}\n"
-                    f"Time: {to_ist(candle['time'])}"
-                )
-                send_telegram(msg)
-                hour_entry["high_alerted"] = True
-                print(f"{display_name}: HIGH of {hour_range_ist(hour_entry['time'])} swept at {candle['time']}")
+    for lvl in ps["levels"]:
+        lvl_start = parse_time(lvl["time"])
+        after = [c for c, bs in tagged if bs > lvl_start]  # candles after that 4H candle closed
+        if not lvl["high_swept"]:
+            hit = next((c for c in after if c["high"] >= lvl["high"]), None)
+            if hit:
+                lvl["high_swept"] = True
+                register("HIGH", hit, lvl)
+        if not lvl["low_swept"]:
+            hit = next((c for c in after if c["low"] <= lvl["low"]), None)
+            if hit:
+                lvl["low_swept"] = True
+                register("LOW", hit, lvl)
 
-            if not hour_entry["low_alerted"] and candle["low"] <= hour_entry["low"]:
-                msg = (
-                    f"<b>{display_name} - 1H LOW swept</b>\n"
-                    f"Swept candle: {hour_range_ist(hour_entry['time'])}\n"
-                    f"Level: {hour_entry['low']}\n"
-                    f"5min candle: O {candle['open']} H {candle['high']} L {candle['low']} C {candle['close']}\n"
-                    f"Time: {to_ist(candle['time'])}"
-                )
-                send_telegram(msg)
-                hour_entry["low_alerted"] = True
-                print(f"{display_name}: LOW of {hour_range_ist(hour_entry['time'])} swept at {candle['time']}")
+    for (direction, _), group in sorted(pending.items(), key=lambda kv: kv[0][1]):
+        c = group["candle"]
+        price_key = "high" if direction == "HIGH" else "low"
+        lines = "\n".join(
+            f"• {range_ist(l['time'])} | level {l[price_key]}" for l in group["levels"]
+        )
+        msg = (
+            f"<b>{display_name} - 4H {direction} swept</b>\n"
+            f"Swept 4H candle(s):\n{lines}\n"
+            f"{BASE_MINUTES}min candle: O {c['open']} H {c['high']} L {c['low']} C {c['close']}\n"
+            f"Time: {to_ist(c['time'])}"
+        )
+        send_telegram(msg)
+        print(f"{display_name}: {direction} sweep alert sent for {len(group['levels'])} level(s) at {c['time']}")
 
 
 def in_quiet_hours():
-    now_ist = datetime.now(timezone.utc).astimezone(IST)
-    hour = now_ist.hour
+    hour = utcnow().astimezone(IST).hour
     return hour >= 22 or hour < 6
 
 
@@ -289,10 +326,9 @@ def main():
         return
 
     state = load_state()
-
-    for display_name, td_symbol in PAIRS.items():
+    for display_name, symbol in PAIRS.items():
         try:
-            process_pair(display_name, td_symbol, state)
+            process_pair(display_name, symbol, state)
         except Exception as e:
             print(f"ERROR processing {display_name}: {e}", file=sys.stderr)
     save_state(state)
