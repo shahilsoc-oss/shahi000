@@ -11,21 +11,21 @@
         "time": "2026-12-03 10:00:00",
         "high": 3776.14984,
         "low": 3691.39977,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
         "time": "2026-12-03 14:00:00",
         "high": 3771.45012,
         "low": 3733.43289,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
         "time": "2026-12-03 18:00:00",
         "high": 3765.76916,
         "low": 3730.5081,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
@@ -53,6 +53,20 @@
         "time": "2026-12-04 10:00:00",
         "high": 3714.29633,
         "low": 3631.23371,
+        "high_swept": true,
+        "low_swept": false
+      },
+      {
+        "time": "2026-12-04 14:00:00",
+        "high": 3774.38464,
+        "low": 3704.53174,
+        "high_swept": true,
+        "low_swept": false
+      },
+      {
+        "time": "2026-12-04 18:00:00",
+        "high": 3793.18544,
+        "low": 3755.16335,
         "high_swept": true,
         "low_swept": false
       }
@@ -127,6 +141,20 @@
         "low": 27012.2,
         "high_swept": false,
         "low_swept": true
+      },
+      {
+        "time": "2026-12-04 14:00:00",
+        "high": 27267.6,
+        "low": 26844.8,
+        "high_swept": false,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-04 18:00:00",
+        "high": 27032.6,
+        "low": 26783.8,
+        "high_swept": false,
+        "low_swept": false
       }
     ]
   }
