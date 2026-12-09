@@ -144,7 +144,7 @@
         "time": "2026-12-09 10:00:00",
         "high": 3788.80226,
         "low": 3769.39293,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": false
       }
     ]
@@ -272,21 +272,21 @@
         "time": "2026-12-08 14:00:00",
         "high": 26792.8,
         "low": 26454.9,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
         "time": "2026-12-08 18:00:00",
         "high": 26733.4,
         "low": 26607.1,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
         "time": "2026-12-08 22:00:00",
         "high": 26663.1,
         "low": 26512.8,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
