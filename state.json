@@ -8,20 +8,6 @@
     "low_alerted": true,
     "levels": [
       {
-        "time": "2026-12-06 06:00:00",
-        "high": 3790.61791,
-        "low": 3790.39054,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
-        "time": "2026-12-06 10:00:00",
-        "high": 3790.61791,
-        "low": 3790.39054,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
         "time": "2026-12-06 14:00:00",
         "high": 3793.70378,
         "low": 3790.39085,
@@ -39,7 +25,7 @@
         "time": "2026-12-06 22:00:00",
         "high": 3823.64704,
         "low": 3755.39427,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
@@ -131,20 +117,34 @@
         "high": 3784.84862,
         "low": 3736.97956,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-09 06:00:00",
         "high": 3784.43839,
         "low": 3750.02274,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-09 10:00:00",
         "high": 3788.80226,
         "low": 3769.39293,
         "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-09 14:00:00",
+        "high": 3816.79389,
+        "low": 3778.31053,
+        "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-09 18:00:00",
+        "high": 3852.46272,
+        "low": 3720.33084,
+        "high_swept": false,
         "low_swept": false
       }
     ]
@@ -171,20 +171,6 @@
   "NAS100": {
     "levels": [
       {
-        "time": "2026-12-04 06:00:00",
-        "high": 27056.0,
-        "low": 26904.2,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
-        "time": "2026-12-04 10:00:00",
-        "high": 27290.8,
-        "low": 27012.2,
-        "high_swept": false,
-        "low_swept": true
-      },
-      {
         "time": "2026-12-04 14:00:00",
         "high": 27267.6,
         "low": 26844.8,
@@ -209,7 +195,7 @@
         "time": "2026-12-07 02:00:00",
         "high": 26934.8,
         "low": 26662.0,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": true
       },
       {
@@ -238,7 +224,7 @@
         "high": 26493.6,
         "low": 26346.6,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-07 22:00:00",
@@ -294,19 +280,33 @@
         "high": 26639.0,
         "low": 26362.6,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-09 06:00:00",
         "high": 26502.6,
         "low": 26369.0,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-09 10:00:00",
         "high": 26632.6,
         "low": 26386.8,
+        "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-09 14:00:00",
+        "high": 26925.6,
+        "low": 26556.4,
+        "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-09 18:00:00",
+        "high": 27026.4,
+        "low": 26335.0,
         "high_swept": true,
         "low_swept": false
       }
