@@ -307,7 +307,7 @@
         "time": "2026-12-11 10:00:00",
         "high": 26177.1,
         "low": 25839.0,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": false
       }
     ]
