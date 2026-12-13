@@ -8,20 +8,6 @@
     "low_alerted": true,
     "levels": [
       {
-        "time": "2026-12-09 06:00:00",
-        "high": 3784.43839,
-        "low": 3750.02274,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
-        "time": "2026-12-09 10:00:00",
-        "high": 3788.80226,
-        "low": 3769.39293,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
         "time": "2026-12-09 14:00:00",
         "high": 3816.79389,
         "low": 3778.31053,
@@ -144,8 +130,22 @@
         "time": "2026-12-12 10:00:00",
         "high": 3729.67328,
         "low": 3728.93063,
-        "high_swept": false,
+        "high_swept": true,
         "low_swept": false
+      },
+      {
+        "time": "2026-12-12 14:00:00",
+        "high": 3729.58647,
+        "low": 3729.3628,
+        "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-12 18:00:00",
+        "high": 3729.58648,
+        "low": 3729.3628,
+        "high_swept": true,
+        "low_swept": true
       }
     ]
   },
