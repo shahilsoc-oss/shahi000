@@ -8,20 +8,6 @@
     "low_alerted": true,
     "levels": [
       {
-        "time": "2026-12-11 06:00:00",
-        "high": 3733.41502,
-        "low": 3647.98906,
-        "high_swept": true,
-        "low_swept": false
-      },
-      {
-        "time": "2026-12-11 10:00:00",
-        "high": 3739.51962,
-        "low": 3709.3364,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
         "time": "2026-12-11 14:00:00",
         "high": 3733.01478,
         "low": 3684.86992,
@@ -146,6 +132,20 @@
         "low": 3676.47059,
         "high_swept": false,
         "low_swept": true
+      },
+      {
+        "time": "2026-12-14 14:00:00",
+        "high": 3709.80495,
+        "low": 3654.13173,
+        "high_swept": false,
+        "low_swept": false
+      },
+      {
+        "time": "2026-12-14 18:00:00",
+        "high": 3672.68046,
+        "low": 3659.11669,
+        "high_swept": true,
+        "low_swept": true
       }
     ]
   },
@@ -170,20 +170,6 @@
   "_last_1h_fetch_hour": "2026-08-06 06",
   "NAS100": {
     "levels": [
-      {
-        "time": "2026-12-09 06:00:00",
-        "high": 26502.6,
-        "low": 26369.0,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
-        "time": "2026-12-09 10:00:00",
-        "high": 26632.6,
-        "low": 26386.8,
-        "high_swept": true,
-        "low_swept": true
-      },
       {
         "time": "2026-12-09 14:00:00",
         "high": 26925.6,
@@ -273,7 +259,7 @@
         "high": 26501.6,
         "low": 25940.0,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-11 18:00:00",
@@ -308,6 +294,20 @@
         "high": 26428.2,
         "low": 26236.4,
         "high_swept": true,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-14 14:00:00",
+        "high": 26705.4,
+        "low": 26056.0,
+        "high_swept": false,
+        "low_swept": true
+      },
+      {
+        "time": "2026-12-14 18:00:00",
+        "high": 26276.0,
+        "low": 25896.6,
+        "high_swept": false,
         "low_swept": false
       }
     ]
