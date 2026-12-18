@@ -89,7 +89,7 @@
         "high": 3678.2304,
         "low": 3646.33575,
         "high_swept": true,
-        "low_swept": false
+        "low_swept": true
       },
       {
         "time": "2026-12-17 02:00:00",
@@ -145,7 +145,7 @@
         "high": 3677.55222,
         "low": 3647.91381,
         "high_swept": false,
-        "low_swept": false
+        "low_swept": true
       }
     ]
   },
