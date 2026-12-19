@@ -8,13 +8,6 @@
     "low_alerted": true,
     "levels": [
       {
-        "time": "2026-12-15 14:00:00",
-        "high": 3717.60485,
-        "low": 3673.2295,
-        "high_swept": true,
-        "low_swept": true
-      },
-      {
         "time": "2026-12-15 18:00:00",
         "high": 3726.08391,
         "low": 3702.91287,
@@ -144,6 +137,13 @@
         "time": "2026-12-18 18:00:00",
         "high": 3663.23989,
         "low": 3646.15857,
+        "high_swept": false,
+        "low_swept": false
+      },
+      {
+        "time": "2026-12-18 22:00:00",
+        "high": 3655.90612,
+        "low": 3653.79552,
         "high_swept": false,
         "low_swept": false
       }
