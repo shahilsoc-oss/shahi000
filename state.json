@@ -145,7 +145,7 @@
         "high": 3577.30557,
         "low": 3575.71375,
         "high_swept": false,
-        "low_swept": false
+        "low_swept": true
       }
     ]
   },
